@@ -1,0 +1,512 @@
+=============================================================
+ChankArts Piano — Developer Notes
+Permanent development log for the ChankArts Piano project
+=============================================================
+
+PROJECT
+  Name:    ChankArts Piano
+  Folder:  ~/Documents/ChankArts Piano/
+  Repo:    https://github.com/chanakyashukla/chankarts-piano  (private)
+  Public:  https://chankarts.com/Piano/
+  Type:    Static web app — HTML + CSS + vanilla JavaScript, no build step,
+           no framework, no dependencies, no node_modules.
+
+RULE: every significant development change must be appended to this file
+as a dated entry at the bottom. Do not rewrite old entries.
+
+=============================================================
+CURRENT STATE (as of 2026-09-25 — migration baseline)
+=============================================================
+
+-------------------------------------------------------------
+1. DIRECTORY LAYOUT (this repository)
+-------------------------------------------------------------
+  ChankArts Piano/                 <- repo root = deployable web root
+    favicon.svg                    <- referenced by Piano/index.html as ../favicon.svg
+    assets/images/
+      ChankArts Digital Labs.png   <- referenced by Piano/index.html as ../assets/images/...
+    Piano/                         <- the application itself
+      index.html                   <- 459 lines; single page, all UI markup
+      css/
+        piano.css                  <- theme vars, topbar, keyboard, statusbar (578 lines)
+        controls.css               <- toolbar, sliders, panels, transport (595 lines)
+        responsive.css             <- breakpoints, landscape, touch targets (143 lines)
+      js/                          <- 21 files, ~4,500 lines, classic <script defer>
+        util.js                    <- namespace ChankArts.Piano, helpers, bus, store
+        app.js                     <- bootstrap, boot screen, store→engine wiring, errors
+        audio/
+          voice.js                 <- base Voice class + Piano.dsp helpers
+          sample-manager.js        <- empty-manifest layer reserved for future samples
+          instrument-engine.js     <- instrument registry / voice factory glue
+          audio-engine.js          <- context, voice pool, master chain (328 lines)
+        instruments/
+          piano.js                 <- id 'piano',        name 'Grand Piano'
+          electric-piano.js        <- id 'electricPiano', name 'Electric Piano'
+          strings.js               <- id 'strings',       name 'Strings'
+          organ.js                 <- id 'organ',         name 'Organ'
+          synth.js                 <- id 'synth',         name 'Synth'
+          marimba.js               <- id 'marimba',       name 'Marimba'
+          trumpet.js               <- id 'trumpet',       name 'Trumpet'
+        keyboard/
+          input-manager.js         <- unified input layer (note ref-counting)
+          piano-keyboard.js        <- key DOM build, pointer/glissando, geometry
+          computer-keyboard.js     <- computer key mapping + shortcuts
+        midi/
+          midi-manager.js          <- Web MIDI access, permission, device list
+          midi-input.js            <- MIDI message → input layer
+        recording/
+          event-model.js           <- plain-object musical events
+          recorder.js              <- record take (start/stop/clear/elapsed)
+          playback.js              <- scheduled playback of a take
+        ui/
+          instrument-selector.js   <- instrument dropdown
+          controls.js              <- toolbar/transport/status/MIDI panel wiring (492 lines)
+          settings.js              <- settings panel
+      assets/
+        audio/README.txt           <- reserved for future sample banks (empty of audio)
+        images/                    <- empty, .gitkeep; reserved for future images
+    tests/
+      piano-smoke.mjs              <- CDP end-to-end smoke test (37 checks)
+      piano-geo.mjs                <- keyboard geometry QA, 12 viewports
+      piano-shot.mjs               <- CDP screenshot helper
+    dev_notes.txt                  <- this file
+    .gitignore
+
+-------------------------------------------------------------
+2. ARCHITECTURE
+-------------------------------------------------------------
+- Classic scripts (NOT ES modules). Every file is
+  (function (global) { ... })(window); and registers onto the
+  shared namespace window.ChankArts.Piano (local alias `Piano`).
+- Load order matters and is fixed in Piano/index.html (lines 434-457):
+  util → voice → sample-manager → instrument-engine → 7 instruments →
+  audio-engine → input-manager → piano-keyboard → computer-keyboard →
+  midi-manager → midi-input → event-model → recorder → playback →
+  instrument-selector → controls → settings → app.
+- All files use `defer`, so DOM is ready when they run; app.js decides
+  between DOMContentLoaded and immediate start.
+- Event bus: Piano.bus (on/emit) connects input events (inputNoteOn,
+  inputNoteOff, inputAllOff, inputView), store changes, audioState.
+- UI talks to modules only through Piano.* singletons; no framework,
+  no bundler, no transpile. File:// does not work for tests (serve HTTP).
+
+-------------------------------------------------------------
+3. CURRENT UI
+-------------------------------------------------------------
+- Loading/boot screen (#boot): logo, progress bar (#bootBar/#bootFill),
+  status text, error area (#bootError), and an "Enter Piano" button
+  (#enterBtn). AudioContext is initialised ONLY on that click
+  (autoplay policy). Steps: "Preparing your instrument…" →
+  "Loading Piano…" → "Building the keyboard…" → "Warming up the audio
+  engine…" → "Ready to play".
+- Topbar: brand, "Back to ChankArts" link, Labs link, Settings button.
+- Toolbar: instrument select (#instrumentSelect), volume slider
+  (#volumeSlider 0-100 default 80), reverb slider (#reverbSlider 0-100
+  default 25), octave stepper (#octaveDown/#octaveVal/#octaveUp,
+  range 1-6, default 4), sustain toggle, labels toggle, hints toggle,
+  scale highlight selects (#scaleRoot 12 roots + off, #scaleType
+  major/minor/harmonicMinor/majorPent/minorPent/blues/dorian/mixolydian).
+- Performance strip: pitch bend slider (#pitchSlider -100..100, ±2
+  semitones), modulation slider (#modSlider 0..100, LFO 5.5 Hz).
+- Status bar: note readout (#noteReadout), chord readout (#chordReadout),
+  record dot/time/status (#recDot/#recTime/#recStatus), educational
+  selector, velocity curve select (linear/soft/hard/fixed).
+- Keyboard section: 36 keys (21 white + 15 black = 3 octaves) in
+  #kbdViewport > #kbdKeys; side scroll buttons (#kbdLeft/#kbdRight)
+  appear only when the keyboard actually overflows (.kbd--scrollable).
+- Transport bar: MIDI button + status panel (#midiPanel), RECORD,
+  PLAY, STOP, PANIC (#panicBtn = all notes off).
+- Settings panel: volume, reverb, polyphony (16/32/64/128, default 64),
+  velocity curve, MIDI channel (omni + 1-16), MIDI device, labels,
+  hints, computer keys, compact mode, theme (studio/classic), reset.
+- Two themes via body class: default .theme-studio (navy/violet,
+  accents #7c5cff / #3d8bff), alt .theme-classic (gold #c9a96e).
+  Applied by app.js from store setting `theme`.
+- Focus policy: mouse-clicked buttons blur() so Space stays usable as
+  sustain (app.js bindFocusPolicy).
+
+-------------------------------------------------------------
+4. AUDIO ENGINE (DO NOT REWRITE WITHOUT STRONG REASON)
+-------------------------------------------------------------
+- Web Audio API. Piano.audio (js/audio/audio-engine.js) owns the
+  AudioContext, voice pool and master chain:
+  voices → master gain → convolver reverb (wet/dry) → DynamicsCompressor
+  → destination.
+- Voice lifecycle: note ON (attack), hold, note OFF (release), voice
+  cleanup; active voices tracked in engine.active.
+- Polyphony: default 64, configurable 16/32/64/128; oldest voice is
+  stolen when the pool exceeds the limit (stealOldest).
+- Sustain pedal: source-union — a note stays held while ANY of
+  {button, space, pedal} is active; ref-counted per (note, source) in
+  input-manager.js.
+- Pitch bend: ±2 semitones, applied to live voices.
+- Modulation: LFO at 5.5 Hz (depth 0-100 from #modSlider).
+- Reverb: ConvolverNode with a generated impulse response, wet amount
+  0-100 (store `reverb`, default 25).
+- Master volume: store `volume`, default 80.
+- Safety: suspend/resume handling — app.js resumeOnGesture() resumes
+  the context on pointerdown/keydown and toasts "Audio paused" if the
+  browser suspends it (visibility change / interruption).
+- js/audio/sample-manager.js is a deliberately empty manifest layer.
+  No audio files ship yet; see Piano/assets/audio/README.txt for the
+  future WAV/SFZ/SoundFont migration path (register samples → piano
+  voice reads SampleManager → falls back to synthesis when absent).
+
+-------------------------------------------------------------
+5. INSTRUMENTS (7, all synthesized in real time)
+-------------------------------------------------------------
+  id              name              file
+  piano           Grand Piano       js/instruments/piano.js
+  electricPiano   Electric Piano    js/instruments/electric-piano.js
+  strings         Strings           js/instruments/strings.js
+  organ           Organ             js/instruments/organ.js
+  synth           Synth             js/instruments/synth.js
+  marimba         Marimba           js/instruments/marimba.js
+  trumpet         Trumpet           js/instruments/trumpet.js
+- Each file builds voices from the shared base Voice class
+  (js/audio/voice.js) and Piano.dsp helpers (oscillators, envelopes,
+  noise, filters). Switching instrument happens live via
+  engine.setInstrument(id) from the selector.
+- No samples are used. Instrument switching is recorded as an event
+  in takes (type 'instrument').
+
+-------------------------------------------------------------
+6. MIDI IMPLEMENTATION
+-------------------------------------------------------------
+- js/midi/midi-manager.js: Web MIDI API. requestMIDIAccess({sysex:false})
+  is called ONLY from the user's "Enable MIDI" click (permission is
+  never requested on page load). Denied permission → visible status
+  message. First available input auto-selects; device list in both
+  MIDI panel and settings.
+- js/midi-input.js: channel filtering (store `midiChannel`, default
+  'omni', or 0-15), note on/off + sustain CC → Piano.input (same
+  unified layer as mouse/keyboard).
+- Unsupported browsers: #midiUnsupported message shown, rest of the
+  app unaffected.
+- MIDI panel shows connection status dot (#midiDot/#midiPip).
+
+-------------------------------------------------------------
+7. RECORDING / PLAYBACK
+-------------------------------------------------------------
+- Musical events, NOT audio (js/recording/event-model.js):
+    { type: 'noteOn',  note, velocity, timestamp, source }
+    { type: 'noteOff', note, timestamp }
+    { type: 'sustain', on, timestamp }
+    { type: 'instrument', id, timestamp }
+  Takes: { version: 1, createdAt, duration, eventCount, events, meta }.
+- recorder.js: start/stop/clear/elapsed/isRecording; records from the
+  input layer so mouse/touch/computer/MIDI performances all capture.
+  Record dot pulses while live (#recDot.is-live), time counter shown.
+- playback.js: schedules events with timers relative to take start,
+  remaps notes through current octave/transpose (mapNote), restores
+  sustain and instrument events, reports progress, supports stop
+  mid-playback (clearTimers) and marks completion.
+- Transport: RECORD → PLAY → STOP buttons; only one take at a time
+  (no multi-take library yet — see known issues).
+
+-------------------------------------------------------------
+8. KEYBOARD IMPLEMENTATION
+-------------------------------------------------------------
+- 36 keys = 3 octaves × 12, white pitch classes [0,2,4,5,7,9,11].
+  Base note = 12 × (octave + 1), octave range 1-6 (default 4).
+- Built ONCE in piano-keyboard.js build(); afterwards only attributes
+  change (labels, hints, scale highlight, active marks) — the DOM is
+  never rebuilt during play.
+- Each key is a <button> with tabIndex=-1 (playable but not a tab
+  trap), role=button, aria-label with note name + black/white + the
+  computer-key hint.
+- GEOMETRY (fixed 2026-09-25, see entry below): white-key width --kw
+  is computed by JS as (viewport clientWidth ÷ 21) with a per-breakpoint
+  minimum read from CSS :root; #kbdKeys width = calc(--kw × --n);
+  black keys are positioned purely from the same value:
+    left: calc(var(--i) * var(--kw))  with translateX(-50%)
+    width: calc(var(--kw) * 0.62)
+  (--i = index of the white-key boundary the black key sits on).
+  No hard-coded pixel positions exist anywhere.
+- Pointer input: pointerdown/move/up/cancel with pointer capture —
+  glissando (slide across keys while held) works; velocity derived
+  from click position within the key (84-126, softer near the back).
+  elementFromPoint hit-testing is used while dragging.
+- Computer keys (offset from lowest key):
+    A 0, W 1, S 2, E 3, D 4, F 5, T 6, G 7, Y 8, H 9, U 10, J 11,
+    K 12, O 13, L 14, P 15, ; 16, ' 17, [ 18, ] 19
+  Shortcuts (computer-keyboard.js): Space = sustain (only when no
+  control has focus), Esc = all notes off (panic),
+  ArrowLeft/Right = octave down/up, ArrowUp/Down = transpose ±1.
+- Scale highlighting: selected root + scale (9 types) dots on
+  in-scale keys; chord readout shows the current sounding chord by
+  pitch class (e.g. "C Major 7").
+
+-------------------------------------------------------------
+9. UNIFIED INPUT LAYER (input-manager.js)
+-------------------------------------------------------------
+- Every source (pointer 'ptr:<id>', 'computer', 'midi', tests) calls
+  input.noteOn({note, velocity, source}) / input.noteOff({note, source}).
+- Sounding-state is a ref-counted map keyed by (note, source) so a
+  note held by both Space and a click releases only when both are up.
+- Owns octave/transpose state; sounding pitch = layout note + transpose.
+- Emits bus events inputNoteOn / inputNoteOff / inputAllOff /
+  inputView which drive key highlights, readouts and the recorder.
+
+-------------------------------------------------------------
+10. RESPONSIVE BEHAVIOUR
+-------------------------------------------------------------
+  Breakpoints (responsive.css) — these set the MINIMUM white-key width
+  --kw; JS only ever grows it to fill the container:
+    >=1500px  --kw 58px
+    <=1180px  --kw 46px
+    <=980px   --kw 40px  (tablet; tighter paddings)
+    <=820px   --kw 37px
+    <=560px   --kw 34px  (phones)
+    landscape (max-height 520px) --kw 40px, toolbar--perf hidden,
+      statusbar edu hidden, compact paddings
+    max-height 400px: statusbar hidden, kbd min-height 104px
+    (pointer: coarse): larger touch targets for buttons/toggles
+    (forced-colors): border fallbacks
+- If 21 × minKw exceeds the viewport, the key strip overflows and the
+  viewport scrolls horizontally (overflow-x: auto, touch-action: pan-x)
+  with fade-in side buttons. Verified behaviour:
+    desktop 1280/1366/1440/1600/1920 + laptop 1024 → fills exactly, no scroll
+    tablet 820 → fills; tablet 768 → scrolls (777 vs 726 px)
+    mobile 390/360 portrait → scrolls (714 px strip, kw=34)
+    landscape 844/667 → scrolls (kw=40 minimum preserved)
+- Layout: body is a column flex; .stage max-width 1560px centred;
+  keyboard grows (flex: 1 1 auto) into remaining height.
+- Landscape phones are prioritised for the keyboard (smaller chrome).
+
+-------------------------------------------------------------
+11. SETTINGS STORE
+-------------------------------------------------------------
+- js/util.js Piano.store — localStorage key:
+    chankarts.piano.settings.v1
+  DEFAULTS:
+    instrument 'piano', volume 80, reverb 25, polyphony 64, octave 4,
+    transpose 0, sustain false, instrument_sustain false,
+    computerKeys true, hints true, labels 'notes',
+    velocityCurve 'linear', midiChannel 'omni', theme 'studio',
+    compact false
+  Notes: labels ∈ off/notes/solfege/both; velocityCurve ∈
+  linear/soft/hard/fixed; theme ∈ studio/classic.
+  `instrument_sustain` exists in DEFAULTS but is currently NOT read by
+  any module (reserved). store.set(key, value, {persist:false}) +
+  store.persistNow() used for range sliders (commit on release).
+  Private-browsing / quota errors are swallowed — settings simply do
+  not persist; corrupted JSON falls back to defaults.
+- store.subscribe → app.js applySetting() maps keys to engine calls
+  (volume, reverb, polyphony, instrument) and body classes
+  (theme, compact).
+
+-------------------------------------------------------------
+12. BOOT / ERROR HANDLING
+-------------------------------------------------------------
+- Web Audio unsupported → boot shows an explanatory error, Enter is
+  disabled, nothing else runs (checked before init).
+- Module init wrapped in try/catch → boot error message on failure.
+- window error + unhandledrejection handlers: before boot is dismissed
+  they surface in #bootError; afterwards they toast "Unexpected error"
+  while the piano keeps running (app.js bindErrors).
+- engine.init() failure on Enter shows a retryable error message.
+- <noscript> block in index.html explains the app needs JavaScript.
+- Escape = panic (all notes off) exists as a second safety net, plus
+  a dedicated PANIC button.
+
+-------------------------------------------------------------
+13. CURRENT TESTS
+-------------------------------------------------------------
+All in tests/, dependency-free, they drive headless Chrome over CDP
+using Chrome's global WebSocket (no npm packages needed).
+
+  PREREQUISITE: from the repo root run —
+      python3 -m http.server 8123
+  so the app is served at http://localhost:8123/Piano/
+
+  1) tests/piano-smoke.mjs   — end-to-end smoke test, 37 checks:
+       page loads, boot screen dismissed via #enterBtn,
+       AudioContext state 'running', 36-key DOM, C-E-G polyphony,
+       chord readout ("C Major"), voice cleanup after note-off,
+       sustain hold/release, all 7 instruments switch,
+       octave/transpose, record → playback round trip,
+       settings + MIDI panel toggles, pointer press, computer-key press,
+       zero console errors/page errors.
+     Run:  node tests/piano-smoke.mjs
+     Last result: 37/37 passed (2026-09-25).
+
+  2) tests/piano-geo.mjs     — keyboard geometry QA across 12 viewports
+       (1280, 1366, 1440, 1600, 1920, 1024, 820, 768, 390, 360,
+        844 landscape, 667 landscape). Per viewport it asserts:
+       21 white + 15 black keys, uniform white widths, contiguous
+       whites (no gaps), every black key centred on its white-key
+       boundary (≤1.2 px), no black overlap, scroll flag matches real
+       overflow; desktop sizes must fill the container with ≤2 px
+       dead space and no scroll; small screens must keep intentional
+       horizontal scrolling with kw ≥ breakpoint minimum.
+     Run:  node tests/piano-geo.mjs
+     Last result: ALL PASS (2026-09-25).
+
+  3) tests/piano-shot.mjs    — screenshot helper:
+       node tests/piano-shot.mjs <out.png> [width] [height]
+     (writes to /tmp by convention; screenshots are test artifacts,
+      not repo content)
+
+  Helper convention: tests hard-code PORT 8123 and URL
+  http://localhost:8123/Piano/ — keep them in sync with the server.
+  NOTE: piano-shot.mjs uses fixed CDP port 9334; do not run two
+  Chrome-based test instances simultaneously.
+
+-------------------------------------------------------------
+14. KNOWN ISSUES / OPEN TODOs
+-------------------------------------------------------------
+- [ ] Website integration not finished:
+      - No "Open Piano →" product card on the chankarts.com homepage
+        (Digital Labs section) yet.
+      - sitemap.xml has no /Piano entry yet.
+      - Canonical URL in Piano/index.html is https://chankarts.com/Piano
+        (production path still pending).
+- [ ] The original copy still exists (and was NOT deleted) at
+      ~/Documents/ChankArts Official Website Project/chankarts-site/Piano/
+      — it is untracked in the website git repo. After this repo is
+      verified as the single source of truth, decide whether the
+      website serves /Piano/ from this repo (submodule/deploy copy) or
+      whether the folder is removed from the website tree.
+- [ ] Screenshots taken during QA (/tmp/piano-*.png) were never
+      visually reviewed by eye (automated geometry checks passed, but
+      colour/typography polish is unverified).
+- [ ] Takes are not persisted (no IndexedDB/localStorage library);
+      a reload loses the recorded take.
+- [ ] No MIDI file export yet (event model was designed to allow it).
+- [ ] No multi-take management (single take, record overwrites).
+- [ ] `instrument_sustain` setting is reserved but unused.
+- [ ] Sample playback not implemented (sample-manager.js is an empty
+      manifest by design; instruments are 100% synthesized).
+- [ ] Scroll buttons appear only when scrollable; on desktop they are
+      hidden — verify on real touch hardware.
+
+-------------------------------------------------------------
+15. WEBSITE INTEGRATION (current facts)
+-------------------------------------------------------------
+- Origin: the app was developed inside
+  ~/Documents/ChankArts Official Website Project/chankarts-site/Piano/
+  served locally at http://localhost:8123/Piano/.
+- The website repo (origin: github.com/chanakyashukla/chankarts-site)
+  had the Piano/ folder UNTRACKED (git status: "?? Piano/") — nothing
+  about Piano was ever committed to the website repo.
+- Homepage index.html contains no link to /Piano/ (the visible
+  "Piano & Keyboard" card is an Academy lesson card, unrelated).
+- sitemap.xml lists only / and /gaming/tic-tac-toe/.
+- Piano/index.html references two parent-level website files:
+    ../favicon.svg
+    ../assets/images/ChankArts Digital Labs.png
+  These were copied into this repo at the SAME relative location
+  (repo root) so every URL resolves exactly as in production:
+    /favicon.svg, /assets/images/ChankArts Digital Labs.png.
+  That is why this repo keeps the inner Piano/ folder — the repo root
+  mirrors the deployable web root, local serving reproduces the
+  production path /Piano/, and tests need no URL changes.
+- The website's own dev_notes.txt (ChankArts Official Website Project)
+  has no Piano entries; this file is now the only development log.
+
+-------------------------------------------------------------
+16. DEPLOYMENT / PATH INFORMATION
+-------------------------------------------------------------
+- Target public URL: https://chankarts.com/Piano/  (currently live?
+  Not verified — the page exists locally; production deployment of the
+  website repo has not been checked from this machine).
+- Local serving (from this repo root):
+      python3 -m http.server 8123
+      → http://localhost:8123/Piano/
+- To deploy to the website, contents of this repo (favicon.svg,
+  assets/images/, Piano/) are a drop-in subset of chankarts-site/ —
+  no path rewriting needed.
+- All asset references inside Piano/ are relative (css/…, js/…) or
+  parent-relative as documented above; there are no CDN dependencies,
+  no external fonts, no network calls. The only absolute URL in
+  Piano/index.html is the og:image meta tag pointing at production.
+
+-------------------------------------------------------------
+17. IMPORTANT TECHNICAL DECISIONS (do not re-litigate casually)
+-------------------------------------------------------------
+- NO build step: static files ship as-is. Classic scripts + shared
+  namespace instead of ES modules (works from any static host, no
+  CORS/module issues, keeps file:// debugging possible).
+- Synthesized instruments instead of samples: instant load, zero
+  asset weight, uniform voice behaviour; sample layer reserved.
+- Black-key geometry derives from white-key geometry via ONE CSS
+  variable (--kw) set by JS — never hard-code key positions.
+- Key DOM is built once and only mutated via attributes/classes;
+  never rebuild while playing (avoids losing active state).
+- MIDI permission is explicit-only (never requested on load).
+- Sustain uses source ref-counting (multi-source safe).
+- Recording stores musical events, not audio — enables exact
+  playback, retiming and future MIDI export.
+- Settings versioned storage key (…settings.v1) for forward
+  migration safety.
+- Tests use raw CDP over Chrome's global WebSocket to avoid any
+  npm/test-framework dependency (consistent with "no build step").
+
+=============================================================
+DEVELOPMENT LOG (append new dated entries below)
+=============================================================
+
+-------------------------------------------------------------
+[2026-09-25] — Dedicated project folder + private GitHub repo
+-------------------------------------------------------------
+WHAT: ChankArts Piano was consolidated out of the website project
+into its own working directory and connected to the private repo
+github.com/chanakyashukla/chankarts-piano.
+
+CREATED:
+  ~/Documents/ChankArts Piano/          <- new project home (this repo)
+
+COPIED (only what Piano actually requires):
+  Piano/                                <- the app, byte-for-byte identical
+  favicon.svg                           <- required: index.html ../favicon.svg
+  assets/images/ChankArts Digital Labs.png
+                                        <- required: index.html ../assets/images/...
+  tests/piano-smoke.mjs                 <- CDP smoke test (was in /tmp)
+  tests/piano-geo.mjs                   <- CDP geometry QA (was in /tmp)
+  tests/piano-shot.mjs                  <- CDP screenshot helper (was in /tmp)
+  tests/README.txt                      <- new: how to run the tests
+  dev_notes.txt                         <- new: this file (first docs)
+  .gitignore                            <- new: OS noise, node_modules, logs,
+                                           test artifacts, env/secret files
+  Piano/assets/images/.gitkeep          <- new: keeps the empty reserved
+                                           images dir in git
+
+STRUCTURE DECISION: repo root mirrors the deployable web root
+(Piano/ stays an inner folder) so that
+  - the production path /Piano/ is reproduced exactly by serving
+    this folder (python3 -m http.server 8123 -> /Piano/),
+  - the two parent-relative URLs (../favicon.svg, ../assets/images/…)
+    resolve unchanged with zero code edits,
+  - tests keep working without URL changes,
+  - deploying to chankarts-site later is a pure file copy.
+
+GIT: init on branch `main`, origin set to the existing private
+chankarts-piano repository. Pre-commit inspection: no passwords,
+API keys, secrets, node_modules, caches or generated artifacts staged
+(secret scan clean; only intended files).
+
+ORIGINAL PRESERVED: ~/Documents/ChankArts Official Website Project/
+was NOT modified. chankarts-site/Piano/ is untouched (git status
+there still shows only "?? Piano/", never committed).
+
+VERIFICATION (run FROM this new folder, serving :8123):
+  - HTTP 200: /Piano/ , /favicon.svg ,
+    /assets/images/ChankArts Digital Labs.png , all 21 JS + 3 CSS
+    => no broken asset paths.
+  - node tests/piano-smoke.mjs  => 37/37 checks passed
+    (loads, boot dismissed, AudioContext running, 36-key DOM,
+     C-E-G polyphony, chord readout, voice cleanup, sustain hold +
+     release, all 7 instruments, octave/transpose, record -> playback
+     round trip, settings + MIDI panel, pointer press, computer key
+     press, zero console errors).
+  - node tests/piano-geo.mjs    => ALL PASS (12 viewports:
+     1280/1366/1440/1600/1920/1024 fill the width with ~0 px dead
+     space and no scroll; tablet 820 fills, 768 scrolls; 390/360
+     portrait and 844/667 landscape keep intentional scrolling;
+     black keys centred on white boundaries <= 1.2 px everywhere).
+  - Copy fidelity: diff -r source/Piano dest/Piano identical
+    (only added .gitkeep).
+  - Console: no errors during any test run.
+
+RESULT: standalone project verified working from the new folder.

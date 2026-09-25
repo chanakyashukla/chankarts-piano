@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ChankArts Piano — Browser Virtual Piano &amp; Multi-Instrument Workstation</title>
+  <meta name="description" content="ChankArts Piano is a browser-based virtual piano and multi-instrument workstation. Play with mouse, touch, computer keyboard or MIDI controller. Seven instruments, sustain, transpose, recording.">
+  <link rel="canonical" href="https://chankarts.com/Piano">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://chankarts.com/Piano">
+  <meta property="og:title" content="ChankArts Piano — Browser Virtual Piano &amp; Multi-Instrument Workstation">
+  <meta property="og:description" content="A professional browser-based virtual piano from ChankArts Digital Labs. Mouse, touch, computer keyboard and MIDI input. Seven instruments, sustain, transpose and recording.">
+  <meta property="og:image" content="https://chankarts.com/assets/images/og-image.png">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="ChankArts Piano — Browser Virtual Piano">
+  <meta name="twitter:description" content="A professional browser-based virtual piano from ChankArts Digital Labs.">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <meta name="theme-color" content="#07070d">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/piano.css">
+  <link rel="stylesheet" href="css/controls.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="theme-studio">
+  <noscript>
+    <div class="noscript">
+      <strong>ChankArts Piano needs JavaScript.</strong>
+      Please enable JavaScript in your browser to play the instrument.
+    </div>
+  </noscript>
+
+  <!-- ============ Boot / Loading ============ -->
+  <div class="boot" id="boot" role="dialog" aria-modal="true" aria-labelledby="bootTitle">
+    <div class="boot__inner">
+      <img class="boot__logo" src="../assets/images/ChankArts%20Digital%20Labs.png" alt="" width="72" height="72" decoding="async">
+      <p class="boot__eyebrow">ChankArts Digital Labs</p>
+      <h1 class="boot__title" id="bootTitle">CHANKARTS PIANO</h1>
+      <p class="boot__status" id="bootStatus">Preparing your instrument...</p>
+      <div class="boot__bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bootBar">
+        <div class="boot__fill" id="bootFill"></div>
+      </div>
+      <p class="boot__error" id="bootError" hidden></p>
+      <button class="boot__enter" id="enterBtn" disabled>Enter Piano</button>
+      <p class="boot__hint">Mouse · Touch · Computer Keyboard · MIDI</p>
+    </div>
+  </div>
+
+  <!-- ============ Application ============ -->
+  <div class="app" id="app">
+
+    <!-- Top navigation -->
+    <header class="topbar">
+      <a class="topbar__brand" href="/" aria-label="ChankArts home">
+        <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="2"/>
+          <path d="M10 20 L16 8 L22 20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="16" cy="22" r="2" fill="currentColor"/>
+        </svg>
+        <span class="topbar__name">CHANKARTS</span>
+        <span class="topbar__sep" aria-hidden="true">|</span>
+        <span class="topbar__product">PIANO</span>
+      </a>
+      <nav class="topbar__nav" aria-label="Piano navigation">
+        <a class="topbar__link topbar__link--labs" href="/#digital-labs">
+          <img src="../assets/images/ChankArts%20Digital%20Labs.png" alt="" width="20" height="20" decoding="async">
+          <span>Digital Labs</span>
+        </a>
+        <a class="topbar__link" href="/">Home</a>
+        <button class="topbar__btn" id="settingsOpen" aria-haspopup="dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/>
+          </svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+    </header>
+
+    <main class="stage">
+      <!-- Primary controls -->
+      <div class="toolbar" role="toolbar" aria-label="Instrument controls">
+        <div class="ctl ctl--select">
+          <label class="ctl__label" for="instrumentSelect">Instrument</label>
+          <div class="select">
+            <select id="instrumentSelect" class="select__input" data-setting="instrument" aria-label="Select instrument"></select>
+            <svg class="select__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+
+        <div class="ctl">
+          <span class="ctl__label" id="octaveLabel">Octave</span>
+          <div class="stepper" role="group" aria-labelledby="octaveLabel">
+            <button class="stepper__btn" id="octaveDown" aria-label="Octave down">−</button>
+            <output class="stepper__value" id="octaveVal" aria-live="polite">4</output>
+            <button class="stepper__btn" id="octaveUp" aria-label="Octave up">+</button>
+          </div>
+        </div>
+
+        <div class="ctl">
+          <span class="ctl__label" id="transposeLabel">Transpose</span>
+          <div class="stepper" role="group" aria-labelledby="transposeLabel">
+            <button class="stepper__btn" id="transposeDown" aria-label="Transpose down one semitone">−</button>
+            <button class="stepper__value stepper__value--btn" id="transposeVal" title="Reset transpose to 0">0</button>
+            <button class="stepper__btn" id="transposeUp" aria-label="Transpose up one semitone">+</button>
+          </div>
+        </div>
+
+        <div class="ctl ctl--slider">
+          <label class="ctl__label" for="volumeSlider">Volume <span class="ctl__num" id="volumeVal">80</span></label>
+          <input class="slider" type="range" id="volumeSlider" data-setting="volume" min="0" max="100" step="1" value="80">
+        </div>
+
+        <div class="ctl ctl--slider">
+          <label class="ctl__label" for="reverbSlider">Reverb <span class="ctl__num" id="reverbVal">25</span></label>
+          <input class="slider" type="range" id="reverbSlider" data-setting="reverb" min="0" max="100" step="1" value="25">
+        </div>
+
+        <div class="ctl">
+          <span class="ctl__label">Sustain</span>
+          <button class="toggle toggle--sustain" id="sustainBtn" aria-pressed="false" aria-label="Sustain pedal">
+            <span class="toggle__dot" aria-hidden="true"></span>
+            <span class="toggle__text">Hold</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Performance controls -->
+      <div class="toolbar toolbar--perf" role="toolbar" aria-label="Performance controls">
+        <div class="ctl ctl--slider">
+          <label class="ctl__label" for="pitchSlider">Pitch <span class="ctl__num" id="pitchVal">0</span></label>
+          <input class="slider slider--bend" type="range" id="pitchSlider" min="-100" max="100" step="1" value="0" aria-describedby="pitchHelp">
+          <span class="sr-only" id="pitchHelp">Pitch bend in cents, recentres on release</span>
+        </div>
+
+        <div class="ctl ctl--slider">
+          <label class="ctl__label" for="modSlider">Mod <span class="ctl__num" id="modVal">0</span></label>
+          <input class="slider slider--mod" type="range" id="modSlider" min="0" max="100" step="1" value="0">
+        </div>
+
+        <div class="ctl ctl--toggles">
+          <button class="pill" id="computerKeysBtn" aria-pressed="true" title="Play with the computer keyboard">Keys</button>
+          <button class="pill" id="hintsBtn" aria-pressed="true" title="Show computer-key letters on the keys">Map</button>
+          <button class="pill" id="labelsBtn" title="Cycle note labels">Labels: Notes</button>
+        </div>
+      </div>
+
+      <!-- Status / education bar -->
+      <div class="statusbar">
+        <div class="statusbar__readouts">
+          <span class="readout"><span class="readout__k">Note</span><span class="readout__v" id="noteReadout">—</span></span>
+          <span class="readout"><span class="readout__k">Chord</span><span class="readout__v" id="chordReadout">—</span></span>
+        </div>
+        <div class="statusbar__edu">
+          <label class="sr-only" for="scaleRoot">Scale root</label>
+          <div class="select select--sm">
+            <select id="scaleRoot" class="select__input">
+              <option value="off">Scale: Off</option>
+              <option value="0">C</option><option value="1">C♯</option><option value="2">D</option>
+              <option value="3">D♯</option><option value="4">E</option><option value="5">F</option>
+              <option value="6">F♯</option><option value="7">G</option><option value="8">G♯</option>
+              <option value="9">A</option><option value="10">A♯</option><option value="11">B</option>
+            </select>
+            <svg class="select__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <label class="sr-only" for="scaleType">Scale type</label>
+          <div class="select select--sm">
+            <select id="scaleType" class="select__input">
+              <option value="major">Major</option>
+              <option value="minor">Natural Minor</option>
+              <option value="harmonicMinor">Harmonic Minor</option>
+              <option value="majorPent">Major Pentatonic</option>
+              <option value="minorPent">Minor Pentatonic</option>
+              <option value="blues">Blues</option>
+              <option value="dorian">Dorian</option>
+              <option value="mixolydian">Mixolydian</option>
+            </select>
+            <svg class="select__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+        <div class="statusbar__rec">
+          <span class="recdot" id="recDot" aria-hidden="true"></span>
+          <span id="recStatus">Ready</span>
+          <span class="statusbar__time" id="recTime">00:00</span>
+        </div>
+      </div>
+
+      <!-- Keyboard -->
+      <section class="kbd" aria-label="Virtual piano keyboard">
+        <div class="kbd__viewport" id="kbdViewport" role="group" aria-label="Piano keys">
+          <div class="kbd__keys" id="kbdKeys"></div>
+        </div>
+        <button class="kbd__scroll kbd__scroll--l" id="kbdLeft" aria-label="Scroll keyboard left" title="Scroll left">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <button class="kbd__scroll kbd__scroll--r" id="kbdRight" aria-label="Scroll keyboard right" title="Scroll right">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </section>
+
+      <!-- Transport -->
+      <div class="transport" role="toolbar" aria-label="MIDI and transport controls">
+        <button class="tbtn" id="midiBtn" aria-expanded="false" aria-controls="midiPanel">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 6v7M11 6v7M15 6v7M19 6v7"/>
+          </svg>
+          <span>MIDI</span>
+          <span class="tbtn__pip" id="midiPip" aria-hidden="true"></span>
+        </button>
+        <span class="transport__sep" aria-hidden="true"></span>
+        <button class="tbtn tbtn--rec" id="btnRecord" aria-pressed="false">
+          <span class="tbtn__dot" aria-hidden="true"></span><span>RECORD</span>
+        </button>
+        <button class="tbtn" id="btnPlay" disabled>
+          <span aria-hidden="true">▶</span><span>PLAY</span>
+        </button>
+        <button class="tbtn" id="btnStop" disabled>
+          <span aria-hidden="true">■</span><span>STOP</span>
+        </button>
+        <button class="tbtn tbtn--ghost" id="panicBtn" title="Release every sounding note">PANIC</button>
+        <span class="transport__meta" id="recMeta">No take yet</span>
+      </div>
+    </main>
+  </div>
+
+  <!-- ============ MIDI panel ============ -->
+  <aside class="panel" id="midiPanel" hidden aria-label="MIDI settings">
+    <div class="panel__head">
+      <h2 class="panel__title">MIDI Input</h2>
+      <button class="iconbtn" id="midiClose" aria-label="Close MIDI panel">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="panel__status">
+      <span class="statusdot" id="midiDot" aria-hidden="true"></span>
+      <span id="midiStatus">No device selected</span>
+    </div>
+
+    <p class="panel__note" id="midiUnsupported" hidden>
+      MIDI is not supported by this browser. You can still play ChankArts Piano using your mouse,
+      touchscreen or computer keyboard.
+    </p>
+
+    <button class="btn btn--primary" id="midiEnable">Enable MIDI</button>
+
+    <div class="field">
+      <label class="field__label" for="midiDevice">Select MIDI device</label>
+      <div class="select">
+        <select class="select__input" id="midiDevice" data-midi-device disabled>
+          <option value="">No device selected</option>
+        </select>
+        <svg class="select__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="midiChannel">MIDI channel</label>
+      <div class="select">
+        <select class="select__input" id="midiChannel" data-setting="midiChannel">
+          <option value="omni">Omni (all channels)</option>
+          <option value="0">1</option><option value="1">2</option><option value="2">3</option>
+          <option value="3">4</option><option value="4">5</option><option value="5">6</option>
+          <option value="6">7</option><option value="7">8</option><option value="8">9</option>
+          <option value="9">10</option><option value="10">11</option><option value="11">12</option>
+          <option value="12">13</option><option value="13">14</option><option value="14">15</option>
+          <option value="15">16</option>
+        </select>
+        <svg class="select__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="velocityCurve">Velocity curve</label>
+      <div class="select">
+        <select class="select__input" id="velocityCurve" data-setting="velocityCurve">
+          <option value="linear">Linear</option>
+          <option value="soft">Soft (light touch)</option>
+          <option value="hard">Hard (firm touch)</option>
+          <option value="fixed">Fixed velocity</option>
+        </select>
+        <svg class="select__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+
+    <p class="panel__note">Velocity and sustain pedal from your MIDI keyboard are passed straight into the instrument engine. Microphone access is never requested.</p>
+  </aside>
+
+  <!-- ============ Settings modal ============ -->
+  <div class="modal" id="settingsModal" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal__card" role="document">
+      <header class="modal__head">
+        <h2 class="modal__title" id="settingsTitle">Settings</h2>
+        <button class="iconbtn" id="settingsClose" aria-label="Close settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+
+      <div class="modal__body">
+        <section class="setgroup">
+          <h3 class="setgroup__title">Audio</h3>
+          <div class="setrow">
+            <label for="setVolume">Master volume</label>
+            <input class="slider" type="range" id="setVolume" data-setting="volume" min="0" max="100" step="1" value="80">
+          </div>
+          <div class="setrow">
+            <label for="setReverb">Reverb</label>
+            <input class="slider" type="range" id="setReverb" data-setting="reverb" min="0" max="100" step="1" value="25">
+          </div>
+          <div class="setrow">
+            <label for="setPolyphony">Polyphony limit</label>
+            <div class="select select--sm">
+              <select class="select__input" id="setPolyphony" data-setting="polyphony">
+                <option value="16">16 voices</option>
+                <option value="32">32 voices</option>
+                <option value="64" selected>64 voices</option>
+                <option value="128">128 voices</option>
+              </select>
+              <svg class="select__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+        </section>
+
+        <section class="setgroup">
+          <h3 class="setgroup__title">Keyboard</h3>
+          <div class="setrow">
+            <label for="setComputerKeys">Computer keyboard</label>
+            <input class="switch" type="checkbox" id="setComputerKeys" data-setting="computerKeys">
+          </div>
+          <div class="setrow">
+            <label for="setHints">Show key letters</label>
+            <input class="switch" type="checkbox" id="setHints" data-setting="hints">
+          </div>
+          <div class="setrow">
+            <label for="setLabels">Note labels</label>
+            <div class="select select--sm">
+              <select class="select__input" id="setLabels" data-setting="labels">
+                <option value="off">Off</option>
+                <option value="notes">Notes (C D E)</option>
+                <option value="solfege">Solfege (Sa Re Ga)</option>
+                <option value="both">Both</option>
+              </select>
+              <svg class="select__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+          <p class="setgroup__help">Playing keys: <span class="mono">A W S E D F T G Y H U J K O L P ; ' [ ]</span> · Sustain: <span class="mono">Space</span> · Octave: <span class="mono">← →</span> · Transpose: <span class="mono">↑ ↓</span> · All notes off: <span class="mono">Esc</span></p>
+        </section>
+
+        <section class="setgroup">
+          <h3 class="setgroup__title">MIDI</h3>
+          <div class="setrow">
+            <label for="setMidiDevice">MIDI input device</label>
+            <div class="select select--sm">
+              <select class="select__input" id="setMidiDevice" data-midi-device disabled>
+                <option value="">Disabled</option>
+              </select>
+              <svg class="select__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+          <div class="setrow">
+            <label for="setMidiChannel">MIDI channel</label>
+            <div class="select select--sm">
+              <select class="select__input" id="setMidiChannel" data-setting="midiChannel">
+                <option value="omni">Omni (all channels)</option>
+                <option value="0">1</option><option value="1">2</option><option value="2">3</option>
+                <option value="3">4</option><option value="4">5</option><option value="5">6</option>
+                <option value="6">7</option><option value="7">8</option><option value="8">9</option>
+                <option value="9">10</option><option value="10">11</option><option value="11">12</option>
+                <option value="12">13</option><option value="13">14</option><option value="14">15</option>
+                <option value="15">16</option>
+              </select>
+              <svg class="select__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+          <div class="setrow">
+            <label for="setVelocityCurve">Velocity curve</label>
+            <div class="select select--sm">
+              <select class="select__input" id="setVelocityCurve" data-setting="velocityCurve">
+                <option value="linear">Linear</option>
+                <option value="soft">Soft (light touch)</option>
+                <option value="hard">Hard (firm touch)</option>
+                <option value="fixed">Fixed velocity</option>
+              </select>
+              <svg class="select__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+        </section>
+
+        <section class="setgroup">
+          <h3 class="setgroup__title">Interface</h3>
+          <div class="setrow">
+            <label for="setTheme">Theme</label>
+            <div class="select select--sm">
+              <select class="select__input" id="setTheme" data-setting="theme">
+                <option value="studio">Studio (navy &amp; violet)</option>
+                <option value="classic">Classic (ChankArts gold)</option>
+              </select>
+              <svg class="select__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+          <div class="setrow">
+            <label for="setCompact">Compact mode</label>
+            <input class="switch" type="checkbox" id="setCompact" data-setting="compact">
+          </div>
+        </section>
+
+        <section class="setgroup">
+          <h3 class="setgroup__title">About</h3>
+          <p class="setgroup__help">
+            ChankArts Piano — a browser-based virtual piano and multi-instrument workstation from
+            ChankArts Digital Labs. Runs entirely on your device: no accounts, no uploads, no microphone access.
+            Recordings stay in this browser session.
+          </p>
+        </section>
+      </div>
+
+      <footer class="modal__foot">
+        <button class="btn btn--ghost" id="settingsReset">Reset defaults</button>
+        <button class="btn btn--primary" id="settingsDone">Done</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Scripts: core → audio → instruments → input → midi → recording → ui → app -->
+  <script src="js/util.js" defer></script>
+  <script src="js/audio/voice.js" defer></script>
+  <script src="js/audio/sample-manager.js" defer></script>
+  <script src="js/audio/instrument-engine.js" defer></script>
+  <script src="js/instruments/piano.js" defer></script>
+  <script src="js/instruments/electric-piano.js" defer></script>
+  <script src="js/instruments/strings.js" defer></script>
+  <script src="js/instruments/organ.js" defer></script>
+  <script src="js/instruments/synth.js" defer></script>
+  <script src="js/instruments/marimba.js" defer></script>
+  <script src="js/instruments/trumpet.js" defer></script>
+  <script src="js/audio/audio-engine.js" defer></script>
+  <script src="js/keyboard/input-manager.js" defer></script>
+  <script src="js/keyboard/piano-keyboard.js" defer></script>
+  <script src="js/keyboard/computer-keyboard.js" defer></script>
+  <script src="js/midi/midi-manager.js" defer></script>
+  <script src="js/midi/midi-input.js" defer></script>
+  <script src="js/recording/event-model.js" defer></script>
+  <script src="js/recording/recorder.js" defer></script>
+  <script src="js/recording/playback.js" defer></script>
+  <script src="js/ui/instrument-selector.js" defer></script>
+  <script src="js/ui/controls.js" defer></script>
+  <script src="js/ui/settings.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

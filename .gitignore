@@ -1,0 +1,29 @@
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Dependencies (none are used today — keep this as a guard)
+node_modules/
+package-lock.json
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test artifacts — screenshots, CDP profiles, temp output
+tests/out/
+*.png.tmp
+.piano-test-profile*/
+
+# Local environment / secrets — never commit these
+.env
+.env.*
+*.pem
+*.key
+
+# Generated builds (no build step exists; ignore any future output)
+dist/
+build/
+.cache/
