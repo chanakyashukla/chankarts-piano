@@ -31,6 +31,7 @@ const chrome = spawn(CHROME, [
   `--user-data-dir=${profile}`,
   '--no-first-run',
   '--autoplay-policy=no-user-gesture-required',
+  '--mute-audio', // layer 1: browser-level output mute — tests are always silent
   'about:blank'
 ], { stdio: 'ignore' });
 
@@ -144,6 +145,13 @@ async function main() {
   await sleep(2200);
   await evaluate(`document.getElementById('enterBtn').click()`);
   await sleep(700);
+  /* layer 2: mute the engine's master stage (test-only; this test never
+     triggers notes, the mute just keeps the policy uniform) */
+  await evaluate(`(() => {
+    const a = window.ChankArts.Piano.audio;
+    if (a && a.ctx && a.master) { a.setVolume(0); a.master.gain.value = 0; }
+    return true;
+  })()`);
 
   for (const v of VIEWPORTS) {
     await send('Emulation.setDeviceMetricsOverride', {

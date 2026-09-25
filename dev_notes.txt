@@ -315,21 +315,24 @@ CURRENT STATE (as of 2026-09-25 — migration baseline)
 -------------------------------------------------------------
 All in tests/, dependency-free, they drive headless Chrome over CDP
 using Chrome's global WebSocket (no npm packages needed).
+TESTS ARE SILENT BY DESIGN — see "Silent test policy" below.
 
   PREREQUISITE: from the repo root run —
       python3 -m http.server 8123
   so the app is served at http://localhost:8123/Piano/
 
-  1) tests/piano-smoke.mjs   — end-to-end smoke test, 37 checks:
+  1) tests/piano-smoke.mjs   — end-to-end smoke test, 38 checks:
        page loads, boot screen dismissed via #enterBtn,
-       AudioContext state 'running', 36-key DOM, C-E-G polyphony,
+       AudioContext state 'running',
+       output muted for test (master gain 0, engine still running),
+       36-key DOM, C-E-G polyphony,
        chord readout ("C Major"), voice cleanup after note-off,
        sustain hold/release, all 7 instruments switch,
        octave/transpose, record → playback round trip,
        settings + MIDI panel toggles, pointer press, computer-key press,
        zero console errors/page errors.
      Run:  node tests/piano-smoke.mjs
-     Last result: 37/37 passed (2026-09-25).
+     Last result: 38/38 passed (2026-09-25).
 
   2) tests/piano-geo.mjs     — keyboard geometry QA across 12 viewports
        (1280, 1366, 1440, 1600, 1920, 1024, 820, 768, 390, 360,
@@ -352,6 +355,19 @@ using Chrome's global WebSocket (no npm packages needed).
   http://localhost:8123/Piano/ — keep them in sync with the server.
   NOTE: piano-shot.mjs uses fixed CDP port 9334; do not run two
   Chrome-based test instances simultaneously.
+
+  SILENT TEST POLICY (mandatory): automated tests must never send
+  audible piano output to the speakers. Two independent TEST-ONLY
+  layers enforce this without touching any app file:
+    1. browser level — every test spawns Chrome with `--mute-audio`;
+    2. page level — right after the AudioContext starts, the harness
+       calls engine.setVolume(0) and pins engine.master.gain to 0;
+       the smoke test asserts gain === 0 while ctx.state ===
+       'running' and engine.ready === true.
+  The whole audio graph keeps running: voices are created, notes
+  trigger, polyphony/sustain/instrument switching/record+playback
+  are verified exactly as before — only the audible output is muted.
+  New tests must keep both layers (see tests/README.txt).
 
 -------------------------------------------------------------
 14. KNOWN ISSUES / OPEN TODOs
@@ -442,6 +458,10 @@ using Chrome's global WebSocket (no npm packages needed).
   migration safety.
 - Tests use raw CDP over Chrome's global WebSocket to avoid any
   npm/test-framework dependency (consistent with "no build step").
+- Automated tests are ALWAYS SILENT: browser-level `--mute-audio`
+  plus a test-side master-gain mute. Test sounds are a bug in the
+  test harness — never "fix" them by changing app audio code, and
+  never remove the muting layers.
 
 =============================================================
 DEVELOPMENT LOG (append new dated entries below)
@@ -510,3 +530,135 @@ VERIFICATION (run FROM this new folder, serving :8123):
   - Console: no errors during any test run.
 
 RESULT: standalone project verified working from the new folder.
+
+-------------------------------------------------------------
+[2026-09-25] — Silent automated testing (test harness only)
+-------------------------------------------------------------
+PROBLEM: automated CDP tests could send audible piano sound to the
+system speakers (Chrome's audio output was not suppressed), which
+disturbs the user.
+
+RULE ESTABLISHED: automated testing must be silent. Tests must still
+verify AudioContext init, voice creation, note triggering, polyphony,
+sustain, instrument switching and recording/playback — but no
+audible output may reach the physical speakers.
+
+CHANGED (tests only — ZERO changes to Piano/ application code):
+  tests/piano-smoke.mjs
+    - Chrome launched with `--mute-audio` (browser-level output mute).
+    - New step 2b right after AudioContext start: engine.setVolume(0)
+      + pin engine.master.gain = 0 (page-level test-side mute).
+    - New check: "output muted for test (engine still running)"
+      asserts gain === 0 && ctx.state === 'running' && ready === true
+      — proving audio functionality is ALIVE while output is silent.
+    - check count 37 → 38.
+  tests/piano-geo.mjs
+    - `--mute-audio` added; same page-level master mute after Enter
+      (this test triggers no notes; the mute keeps policy uniform for
+      future additions).
+  tests/piano-shot.mjs
+    - `--mute-audio` added; page-level master mute before the note
+      triggers used for the screenshot (highlights unaffected).
+
+WHY THESE LAYERS:
+  - `--mute-audio` is a Chromium switch ("Mutes audio so output is
+    not audible"): the entire Web Audio graph still renders — voice
+    counts, ctx state, scheduling and all assertions are unaffected.
+  - The page-level gain mute is an independent second layer in case
+    the browser switch ever stops applying, and it is OBSERVABLE
+    (asserted in the smoke test).
+  - App code, engine, instruments, MIDI and recording are untouched
+    (git diff shows only tests/ + docs in this change).
+
+VERIFICATION:
+  - node --check on all three test files → OK.
+  - node tests/piano-smoke.mjs → 38/38 passed (including the new
+    mute check; "no console errors" still green → audio engine,
+    polyphony, sustain, all 7 instruments, record→playback all still
+    verified while silent).
+  - node tests/piano-geo.mjs → ALL PASS (111 pass lines, 12 viewports).
+  - Live process probe: Chrome main process argv contains
+    `--mute-audio` (confirmed via ps on a spawned instance).
+  - Exit codes 0 for both suites.
+
+RESULT: tests are silent by construction (two layers) with audio
+behaviour fully verified; documented in tests/README.txt (SILENT BY
+DESIGN section), dev_notes.txt §13 (Silent test policy) and §17.
+
+-------------------------------------------------------------
+[2026-09-25] — GO LIVE: /Piano/ deployed, Digital Labs integrated
+-------------------------------------------------------------
+PRODUCTION ARCHITECTURE (minimum safe integration):
+  chankarts-piano  = development source of truth (unchanged role)
+       │  rsync -a --delete --exclude=.DS_Store \
+       │    "…/ChankArts Piano/Piano/" "…/chankarts-site/Piano/"
+       ▼
+  chankarts-site   = deployment vehicle only
+       │  commit + push to main (NO force-push)
+       ▼
+  Cloudflare Pages = git-integrated build (check-run "Cloudflare
+       Pages" on each commit; static site, no build step, no
+       config change needed — output is the repo root)
+       ▼
+  https://chankarts.com/Piano/   ← LIVE
+  /Piano (no slash) → 308 → /Piano/ ; refresh on /Piano/ → 200
+
+Key findings that made this safe:
+  - Existing zone already serves REAL FILES ahead of its
+    homepage catch-all fallback (verified: /css/style.css,
+    /favicon.svg, /cloud/ all serve real content; only missing
+    paths fall back to index.html). Deployed /Piano/* files are
+    therefore served normally — no dashboard/routing changes.
+  - Piano topbar already shipped the return navigation:
+    brand "CHANKARTS | PIANO" → /, "Digital Labs" → /#digital-labs,
+    "Home" → /. Verified live — NO Piano nav changes required.
+
+LIVE URLS:
+  Piano:      https://chankarts.com/Piano/   (target achieved)
+  Homepage:   https://chankarts.com/         (unaffected)
+  Sitemap:    https://chankarts.com/sitemap.xml now lists /Piano/
+
+INTEGRATION (website repo commit ce1f1b9 "Add ChankArts Piano to
+Digital Labs and serve /Piano/ app", pushed to main):
+  - index.html: new card in the EXISTING #digital-labs grid,
+    matching the existing card--product pattern (same typography,
+    spacing, badge, link style as the Cloud card):
+      badge  "Web App"
+      title  "ChankArts Piano"
+      desc   "Professional browser-based virtual piano workstation…"
+      link   href="/Piano/" → "Open Piano →"  (relative, no domain)
+  - sitemap.xml: added https://chankarts.com/Piano/
+  - Piano/: synced byte-identical from chankarts-piano (30 files,
+    incl. .gitkeep; only .DS_Store excluded)
+
+PIANO REPO CHANGES (source of truth, this repo):
+  - Piano/index.html: canonical + og:url
+      https://chankarts.com/Piano → https://chankarts.com/Piano/
+      (matches the 308 redirect target; production-path fix only)
+  - tests/: silent-test work from the previous entry (now committed)
+  - dev_notes.txt: this log
+
+TESTING (all silent — --mute-audio + test-side master-gain mute):
+  - Local deployment artifact (website tree served on :8123):
+      piano-smoke.mjs → 38/38 passed
+      piano-geo.mjs   → ALL PASS (12 viewports)
+  - Production CDP flow test (new /tmp/prod-flow.mjs, not committed):
+      9/9 passed — homepage card found → click → lands on
+      /Piano/ → 36 keys → Enter → audio ready:true, state
+      "running", gain 0 (muted) → Digital Labs link → back to
+      chankarts.com/#digital-labs → zero console errors.
+  - Production curl checks: card markup live; /Piano/ serves the
+    piano (title, #kbdKeys, canonical); /Piano → 308; refresh 200;
+    3 CSS + key JS + favicon + logo all 200; back-nav present;
+    sitemap lists /Piano/.
+
+REMAINING WORK:
+  - /tmp/prod-smoke.mjs against production failed its FIXED 1800ms
+    boot wait (remote boot slower than local; audio itself verified
+    working by the flow test's "audio running" check). Needs a
+    longer/adaptive wait if run against production again — test
+    harness issue only, NOT an app issue. /Piano/ geo-vs-production
+    run also still pending (local geo on the identical artifact
+    passed).
+  - Original Piano copy in the old website project remains
+    untouched (never deleted, per policy).

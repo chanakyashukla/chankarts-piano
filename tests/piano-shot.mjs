@@ -17,6 +17,7 @@ const chrome = spawn(CHROME, [
   `--user-data-dir=${profile}`,
   '--no-first-run',
   '--autoplay-policy=no-user-gesture-required',
+  '--mute-audio', // layer 1: browser-level output mute — tests are always silent
   'about:blank'
 ], { stdio: 'ignore' });
 
@@ -75,6 +76,10 @@ async function main() {
 
   await evaluate(`(() => {
     const P = window.ChankArts.Piano;
+    /* layer 2: mute the engine's master stage — screenshots keep the
+       key highlights, but no sound may leave the machine */
+    P.audio.setVolume(0);
+    P.audio.master.gain.value = 0;
     P.store.set('labels', 'notes');
     document.getElementById('scaleRoot').value = '0';
     document.getElementById('scaleRoot').dispatchEvent(new Event('change'));

@@ -18,6 +18,7 @@ const chrome = spawn(CHROME, [
   '--no-first-run',
   '--no-default-browser-check',
   '--autoplay-policy=no-user-gesture-required',
+  '--mute-audio', // layer 1: browser-level output mute — tests are always silent
   '--disable-extensions',
   'about:blank'
 ], { stdio: 'ignore' });
@@ -148,6 +149,18 @@ async function main() {
 
   const bootHidden = await evaluate(`document.getElementById('boot').classList.contains('boot--done')`);
   check('boot overlay dismissed', bootHidden, bootHidden);
+
+  /* 2b. Silent test output — mute the engine's master stage.
+     Test-only: the graph, voices and engine keep running; only the
+     audible output is silenced (layer 2, on top of --mute-audio). */
+  const muted = await evaluate(`(() => {
+    const a = window.ChankArts.Piano.audio;
+    a.setVolume(0);
+    a.master.gain.value = 0;
+    return { gain: a.master.gain.value, state: a.ctx.state, ready: a.ready };
+  })()`);
+  check('output muted for test (engine still running)',
+    muted.gain === 0 && muted.state === 'running' && muted.ready === true, muted);
 
   /* 3. Polyphonic chord via the unified input layer */
   await evaluate(`(() => {
